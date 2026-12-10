@@ -10,6 +10,10 @@ The tests spin up a local JupyterHub instance and verify:
 2. **Asset loading**: JS/CSS assets load from the correct paths (with `/user/{username}/` prefix)
 3. **Edge case - username "myst"**: Correctly handles the case where a username is "myst-build" (path becomes `/user/myst-build/myst-build/...`)
 4. **Deep project paths**: Projects in subdirectories like `proj/courses/stat134/fall-2025/` work correctly
+5. **Rebuild button** (`test_rebuild_button.py`): In a real browser, the injected button appears once, follows client-side navigation, and rebuilds the site. Each test runs with the default theme and with myst-theme 1.4.1.
+
+The browser tests use [Playwright](https://playwright.dev/python/). It uses an installed Google Chrome if there is one; otherwise run `playwright install chromium`.
+
 The tests do not touch your home directory: the MyST sites, the hub's database, cookie secret and logs, and the users' home directories all live in temporary directories that pytest creates.
 
 ## Setup
@@ -70,7 +74,7 @@ pytest tests/test_jupyterhub_integration.py::test_basic_myst_build -v -s
    - `SimpleLocalProcessSpawner`: Spawns servers as local processes (no Docker needed)
    - Localhost binding on port 8000
    - Allowed test users: `testuser`, `myst-build`, `alice`, `bob`
-   - The proxy serves sites from `MYST_TEST_SITE_ROOT`
+   - The proxy serves sites from `MYST_TEST_SITE_ROOT`, with the Rebuild button enabled
 
 3. **Test Flow**:
    - Start JupyterHub in the background

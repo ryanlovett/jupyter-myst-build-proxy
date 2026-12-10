@@ -49,6 +49,7 @@ c.Spawner.notebook_dir = site_root
 c.Spawner.environment = {
     'JUPYTER_ENABLE_LAB': '1',
     'JUPYTER_MYST_BUILD_PROXY_DIR': site_root,
+    'JUPYTER_MYST_BUILD_PROXY_POSTBUILD': '1',  # Inject the Rebuild button
 }
 
 # Disable HTTPS for testing
