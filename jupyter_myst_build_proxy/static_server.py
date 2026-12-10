@@ -354,9 +354,13 @@ class MystHTTPRequestHandler(SimpleHTTPRequestHandler):
                     if myst_dir in build_status:
                         del build_status[myst_dir]
 
-                # Redirect with timestamp parameter to force cache bust
+                # Redirect with timestamp parameter to force cache bust.
+                # Use a URL relative to the request, as the directory redirect
+                # below does: jupyter-server-proxy may prefix an absolute-path
+                # Location with the proxy path, which already is in base_url.
                 self.send_response(302)
-                redirect_url = f"{base_url}{file_path}?_t={int(time.time() * 1000)}"
+                last_segment = self.path.split("?", 1)[0].rsplit("/", 1)[-1]
+                redirect_url = f"{last_segment or './'}?_t={int(time.time() * 1000)}"
                 self.send_header("Location", redirect_url)
                 self._set_nocache_headers()
                 self.end_headers()
