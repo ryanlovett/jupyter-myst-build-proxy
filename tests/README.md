@@ -10,6 +10,7 @@ The tests spin up a local JupyterHub instance and verify:
 2. **Asset loading**: JS/CSS assets load from the correct paths (with `/user/{username}/` prefix)
 3. **Edge case - username "myst"**: Correctly handles the case where a username is "myst-build" (path becomes `/user/myst-build/myst-build/...`)
 4. **Deep project paths**: Projects in subdirectories like `proj/courses/stat134/fall-2025/` work correctly
+The tests do not touch your home directory: the MyST sites, the hub's database, cookie secret and logs, and the users' home directories all live in temporary directories that pytest creates.
 
 ## Setup
 
@@ -46,8 +47,7 @@ pip install mystmd
 From the root directory of the project:
 
 ```bash
-cd tests
-pytest test_jupyterhub_integration.py -v -s
+pytest tests -v -s
 ```
 
 Options:
@@ -58,28 +58,31 @@ Options:
 To run a specific test:
 
 ```bash
-pytest test_jupyterhub_integration.py::test_basic_myst_build -v -s
+pytest tests/test_jupyterhub_integration.py::test_basic_myst_build -v -s
 ```
 
 ## How It Works
 
-1. **JupyterHub Configuration**: The `jupyterhub_config.py` file sets up:
+1. **Fixtures** (`conftest.py`): One JupyterHub runs for the whole test session. pytest creates a temporary directory for the MyST sites (`site_root`) and one for the hub's files, and passes them to the hub as `MYST_TEST_SITE_ROOT` and `MYST_TEST_HUB_DIR`. Helpers for the hub are in `hub.py`.
+
+2. **JupyterHub Configuration**: The `jupyterhub_config.py` file sets up:
    - `DummyAuthenticator`: Allows login with any username/password (for testing)
    - `SimpleLocalProcessSpawner`: Spawns servers as local processes (no Docker needed)
    - Localhost binding on port 8000
    - Allowed test users: `testuser`, `myst-build`, `alice`, `bob`
+   - The proxy serves sites from `MYST_TEST_SITE_ROOT`
 
-2. **Test Flow**:
+3. **Test Flow**:
    - Start JupyterHub in the background
    - Login as a test user
    - Spawn their single-user server
-   - Copy the test MyST site to their home directory
+   - Copy the test MyST site into the temporary site directory (without any local `_build`)
    - Access `/user/{username}/myst-build/test-myst-site/`
    - Wait for the site to build
    - Verify the HTML content and asset paths
    - Clean up
 
-3. **Test Site**: A minimal MyST site in `test-site/` with:
+4. **Test Site**: A minimal MyST site in `test-site/` with:
    - `index.md`: Home page with links
    - `about.md`, `contact.md`: Additional pages for navigation testing
    - `myst.yml`: Project configuration
@@ -89,37 +92,20 @@ pytest test_jupyterhub_integration.py::test_basic_myst_build -v -s
 ### JupyterHub fails to start
 
 - Check if port 8000 is already in use: `lsof -i :8000`
-- Check JupyterHub logs for errors
+- Run `pytest tests/test_simple.py -s`: if the hub does not start, the end of its logs is printed
 - Ensure you have the correct dependencies installed
 
 ### Tests timeout
 
 - MyST builds can take time on first run
-- Increase timeout: `pytest test_jupyterhub_integration.py --timeout=600`
+- Increase timeout: `pytest tests --timeout=600`
 - Check that `myst` CLI is installed and working: `myst --version`
-
-### Permission errors
-
-- The tests use your actual home directory for SimpleLocalProcessSpawner
-- Ensure you have write permissions to `~/test-myst-site`
 
 ### Assets fail to load (404 errors)
 
 - This is what we're testing for! If assets fail to load, it indicates an issue with the base URL handling
 - Check the browser dev console or test output for the exact URLs being requested
 - Verify the `_PROXY_BASE_URL` is being set correctly in the logs
-
-## Cleanup
-
-After running tests, clean up:
-
-```bash
-# Remove test MyST site from home directory
-rm -rf ~/test-myst-site
-
-# Remove JupyterHub database (if created outside test dir)
-rm -f tests/jupyterhub.sqlite tests/jupyterhub_cookie_secret
-```
 
 ## CI/CD Integration
 
@@ -130,8 +116,7 @@ To run these tests in CI (GitHub Actions, etc.):
   run: |
     pip install -e .
     pip install -r tests/requirements-test.txt
-    cd tests
-    pytest test_jupyterhub_integration.py -v --timeout=300
+    pytest tests -v --timeout=300
 ```
 
 Note: CI environments may need additional setup for Node.js/npm to install MyST CLI.
