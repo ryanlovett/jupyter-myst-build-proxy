@@ -24,16 +24,13 @@ def setup_myst():
         if not os.path.isabs(default_dir):
             default_dir = os.path.abspath(default_dir)
 
-        # base_url from jupyter-server-proxy includes the full path:
-        # - Local: "/myst-build/"
-        # - JupyterHub: "/user/{username}/myst-build/"
-        # We need to strip our path_info to get the jupyter server base
-        jupyter_base_url = base_url.rstrip("/")
-        if jupyter_base_url.endswith("/" + PATH_INFO.rstrip("/")):
-            # Remove "/myst-build" from the end
-            jupyter_base_url = jupyter_base_url[: -(len(PATH_INFO.rstrip("/")) + 1)]
-        if not jupyter_base_url:
-            jupyter_base_url = "/"
+        # base_url from jupyter-server-proxy is the Jupyter server's base URL,
+        # without our path_info:
+        # - Local: "/"
+        # - JupyterHub: "/user/{username}/"
+        # Do not strip a trailing "/myst-build" from it: for a user named
+        # "myst-build" that is part of the server's own base URL.
+        jupyter_base_url = base_url.rstrip("/") or "/"
 
         log.info(f"Starting static server on port {port} in directory: {default_dir}")
         log.info(
