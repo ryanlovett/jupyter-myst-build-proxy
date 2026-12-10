@@ -1,0 +1,72 @@
+<script>
+  // Injected by jupyter-myst-build-proxy when JUPYTER_MYST_BUILD_PROXY_POSTBUILD is set.
+  //
+  // Adds a floating "Rebuild" button that does not depend on the theme's
+  // internals, so it works with both Remix-based (myst-theme < 2) and
+  // React Router-based (myst-theme >= 2) sites. The themes hydrate the whole
+  // document, which can discard nodes they did not render, so the button is
+  // added from script after load and re-added if it is removed.
+  (function () {
+    var BUTTON_ID = "jupyter-myst-build-proxy-rebuild";
+
+    function rebuildUrl() {
+      // Read the location at click time: the themes navigate client-side.
+      return window.location.pathname + "?rebuild=1";
+    }
+
+    function makeButton() {
+      var a = document.createElement("a");
+      a.id = BUTTON_ID;
+      a.href = rebuildUrl();
+      a.textContent = "↻ Rebuild";
+      a.title = "Rebuild this MyST site";
+      a.setAttribute("data-jupyter-myst-build-proxy", "");
+      a.addEventListener("click", function (event) {
+        event.preventDefault();
+        window.location.assign(rebuildUrl());
+      });
+      a.addEventListener("mouseenter", function () {
+        a.href = rebuildUrl();
+      });
+      var s = a.style;
+      s.position = "fixed";
+      s.right = "1rem";
+      s.bottom = "1rem";
+      s.zIndex = "2147483647";
+      s.padding = "0.5rem 0.9rem";
+      s.borderRadius = "9999px";
+      s.background = "#1f2937";
+      s.color = "#ffffff";
+      s.font = "600 14px/1.2 system-ui, -apple-system, sans-serif";
+      s.textDecoration = "none";
+      s.boxShadow = "0 2px 8px rgba(0, 0, 0, 0.25)";
+      s.cursor = "pointer";
+      return a;
+    }
+
+    function ensureButton() {
+      if (document.body && !document.getElementById(BUTTON_ID)) {
+        document.body.appendChild(makeButton());
+      }
+    }
+
+    function start() {
+      ensureButton();
+      new MutationObserver(ensureButton).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+    if (document.readyState === "complete") {
+      start();
+    } else {
+      window.addEventListener("load", start);
+    }
+  })();
+</script>
+<style>
+  @media print {
+    #jupyter-myst-build-proxy-rebuild { display: none !important; }
+  }
+</style>

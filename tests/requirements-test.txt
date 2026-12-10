@@ -9,6 +9,10 @@ jupyterlab>=4.0.0
 pytest>=7.0.0
 requests>=2.28.0
 
+# Browser tests (test_rebuild_button.py). Uses an installed Google Chrome,
+# otherwise run: playwright install chromium
+playwright>=1.40.0
+
 # MyST for building test sites
 mystmd>=1.0.0
 
