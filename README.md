@@ -54,7 +54,7 @@ This will delete the `_build/html` directory and regenerate the site.
 
 To have `jupyter-myst-build-proxy` run a post-build script which injects a "Rebuild" button into your site, set the `JUPYTER_MYST_BUILD_PROXY_POSTBUILD` environment variable to any value.
 
-With this functionality enabled, users click this button instead of editing the URL to trigger a rebuild.
+With this functionality enabled, a floating "Rebuild" button appears in the bottom-right corner of every page, so users can click it instead of editing the URL to trigger a rebuild. The button does not depend on the theme's internals, so it works with sites built with any version of the MyST book or article theme.
 
 ## How It Works
 
@@ -68,7 +68,7 @@ With this functionality enabled, users click this button instead of editing the 
 ## Requirements
 
 - `jupyter-server-proxy` >= 4.1.0
-- `mystmd` (MyST Markdown CLI tool)
+- `mystmd` >= 1.11.0 (MyST Markdown CLI tool). Earlier versions cannot build sites with myst-theme 2.x, which `mystmd` downloads by default.
 
 ## Project Structure
 

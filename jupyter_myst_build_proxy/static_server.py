@@ -17,6 +17,35 @@ build_status = {}
 build_lock = threading.Lock()
 
 
+INJECTION_MARKER = "jupyter-myst-build-proxy-rebuild"
+
+
+def inject_html(html_file, injectable_html):
+    """
+    Insert injectable_html before the closing </body> tag of html_file.
+
+    This does not depend on the theme's internals, so it works for sites built
+    with both Remix-based (myst-theme < 2) and React Router-based
+    (myst-theme >= 2) themes.
+    """
+    with open(html_file, "r", encoding="utf-8") as f:
+        html = f.read()
+
+    if INJECTION_MARKER in html:
+        log.debug(f"{html_file} already has the injected HTML")
+        return
+
+    # Use the last </body>: page content could contain the string itself
+    body_end = html.rfind("</body>")
+    if body_end == -1:
+        raise ValueError("no </body> tag found")
+
+    modified_html = html[:body_end] + injectable_html + "\n" + html[body_end:]
+
+    with open(html_file, "w", encoding="utf-8") as f:
+        f.write(modified_html)
+
+
 class MystHTTPRequestHandler(SimpleHTTPRequestHandler):
     default_directory = "."
     jupyter_base_url = "/"  # Will be set to /user/{username}/ on JupyterHub
@@ -283,43 +312,31 @@ class MystHTTPRequestHandler(SimpleHTTPRequestHandler):
         html_dir = os.path.join(myst_dir, "_build", "html")
         injectable_html_file = os.path.join(
             os.path.dirname(__file__),
-            "remixContextMod.html",
+            "rebuildButton.html",
         )
 
         with open(injectable_html_file, "r", encoding="utf-8") as f:
             injectable_html = f.read().strip()
 
-        try:
-            log.debug(f"Injecting HTML in {html_dir}")
-            html_files = glob(
-                os.path.join(html_dir, "**", "*.html"),
-                recursive=True,
-            )
+        log.debug(f"Injecting HTML in {html_dir}")
+        html_files = glob(
+            os.path.join(html_dir, "**", "*.html"),
+            recursive=True,
+        )
 
-            for html_file in html_files:
-                log.debug(f"Modifying {html_file}")
-                with open(html_file, "r", encoding="utf-8") as f:
-                    html = f.read()
+        injected = 0
+        for html_file in html_files:
+            try:
+                inject_html(html_file, injectable_html)
+                injected += 1
+            except Exception as e:
+                # Keep going: one odd file should not cost every page its button
+                log.warning(f"Skipping HTML injection for {html_file}: {e}")
 
-                # Should never happen, but let's handle anyway
-                if '</body>' not in html:
-                    msg = f"No <body> tag found in {html_file}"
-                    log.error(f"Error: {msg}")
-                    raise RuntimeError(msg)
-
-                modified_html = html.replace(
-                    "</body>",
-                    f"{injectable_html}\n</body>"
-                )
-
-                with open(html_file, "w", encoding="utf-8") as f:
-                    f.write(modified_html)
-
-        except Exception as e:
-            log.error(f"Error injecting HTML into {html_file}: {e}")
-            return
-
-        log.info(f"Post-build HTML injection completed for {myst_dir}")
+        log.info(
+            f"Post-build HTML injection completed for {myst_dir}"
+            f" ({injected}/{len(html_files)} files)"
+        )
 
     def do_GET(self):
         myst_dir, file_path = self._parse_path()
